@@ -102,6 +102,7 @@ const MAX=6, SIPS=2;
 /* ---------- renderare ---------- */
 let renderer;
 try{renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:false})}catch(e){$('go').textContent='Ingen 3D';$('how').textContent='Webbläsaren stöder inte WebGL, som spelet behöver.';throw e}
+renderer.debug.checkShaderErrors=false;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();
@@ -268,11 +269,11 @@ let ac,master,music,sfx,bellows,muted=false,noiseBuf;
 const A={on:false,step:0,next:0,slow:0};
 // iPhone: webbljud tystas av ljudlös-läget om sidan inte räknas som mediauppspelning
 let hush;
-function mediaMode(){try{if(navigator.audioSession){navigator.audioSession.type='playback';return}}catch{}
+function mediaMode(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
  if(!/iP(hone|ad|od)/.test(navigator.userAgent)&&!(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1))return;
  if(!hush){const n=8000,b=new DataView(new ArrayBuffer(44+n)),w=(o,t)=>[...t].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt(0)));
   w(0,'RIFF');b.setUint32(4,36+n,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,8000,true);b.setUint32(28,8000,true);b.setUint16(32,1,true);b.setUint16(34,8,true);w(36,'data');b.setUint32(40,n,true);for(let i=0;i<n;i++)b.setUint8(44+i,128);
-  hush=new Audio(URL.createObjectURL(new Blob([b.buffer],{type:'audio/wav'})));hush.loop=true}
+  hush=new Audio(URL.createObjectURL(new Blob([b.buffer],{type:'audio/wav'})));hush.loop=true;hush.setAttribute('playsinline','')}
  hush.play().catch(()=>{})}
 // mobiler kan starta eller lämna ljudet pausat, så varje tryck väcker det
 function wake(){if(!ac||document.hidden)return;if(ac.state!=='running')ac.resume().catch(()=>{});if(hush?.paused)hush.play().catch(()=>{})}
@@ -291,7 +292,11 @@ function reed(m,t,len,vol,bend=0){const g=ac.createGain();g.gain.setValueAtTime(
 const MEL=[69,72,76,72, 69,-1,71,72, 71,68,64,68, 69,-1,-1,0, 76,76,77,76, 74,-1,77,74, 72,71,68,71, 69,-1,-1,0,
  79,79,76,72, 74,-1,77,74, 72,76,79,76, 76,-1,75,76, 77,76,74,77, 76,72,69,72, 71,74,68,71, 69,-1,69,0];
 const CH={a:[45,[57,60,64]],e:[40,[56,59,62]],d:[50,[57,62,65]],c:[48,[55,60,64]],g:[43,[55,59,65]]},PROG='aaeaadeacgcedaea';
-function tick(){if(!ac||!A.on||ac.state!=='running')return;if(A.next<ac.currentTime)A.next=ac.currentTime+.05;
+// iPhone kan avbryta ljudet (t.ex. när rösten talar) eller låta klockan stanna: försök igen själv
+let seenT=-1,seenAt=0,tried=0;
+function watchdog(){if(!ac||document.hidden)return;const now=performance.now();if(ac.currentTime!==seenT){seenT=ac.currentTime;seenAt=now}
+ if(now-tried<700)return;if(ac.state!=='running'){tried=now;ac.resume().catch(()=>{})}else if(now-seenAt>1500){tried=seenAt=now;ac.suspend().then(()=>ac.resume()).catch(()=>{})}}
+function tick(){watchdog();if(!ac||!A.on||ac.state!=='running')return;if(A.next<ac.currentTime)A.next=ac.currentTime+.05;
  while(A.next<ac.currentTime+.18){const e=.215+.1*G.lvl+A.slow,i=A.step%64,m=MEL[i],c=CH[PROG[i>>2]],b=i%4;
   if(m>0){let l=1;while(MEL[i+l]===-1)l++;if(l===1&&Math.random()<.14)reed(m+1,A.next,.05,.12);reed(m,A.next+(Math.random()*.05*G.lvl),e*l*.9,.2,Math.random()<.12?-60:0)}
   if(b%2===0)reed(c[0]+(b===2?-5:0),A.next,e*.8,.24);else for(const n of c[1])reed(n,A.next,e*.45,.075);
@@ -340,7 +345,7 @@ function reset(){Object.assign(G,{beers:0,sips:0,lvl:0,next:rnd(1.5,3),head:0,sp
  pivot.rotation.set(0,0,0);pivot.position.set(0,0,0);man.position.x=0;held.visible=true;held.cap.visible=true;spare.forEach(b=>b.visible=true);
  $('hint').textContent=matchMedia('(pointer:coarse)').matches?'Dra fingret uppåt för att gå':'Gå med piltangenterna, mellanslag för att dricka';$('hint').style.opacity=1;
  $('end').hidden=$('start').hidden=true;$('sharerow').hidden=true;$('status').textContent='';$('hud').hidden=false;A.on=true;go('closed')}
-$('go').onclick=()=>{initAudio();if(!muted&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}reset();$('go').blur()};
+$('go').onclick=()=>{if(!muted&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}initAudio();reset();$('go').blur()};
 $('again').onclick=()=>{initAudio();reset()};
 $('act').onclick=()=>{act();$('act').blur()};
 const playing=()=>!$('hud').hidden;
@@ -441,11 +446,20 @@ function update(dt,time){
  stepLoose(dt);stepRockets(dt);stepParticles(dt);
  if(bubT>0){scene.updateMatrixWorld();worldOf(head,wp);wp.y+=.62;wp.project(cam);const b=$('bubble'),w=b.offsetWidth;b.style.transform=`translate(${clamp((wp.x+1)/2*W-w/2,8,Math.max(8,W-w-8))}px,${clamp((1-wp.y)/2*H-b.offsetHeight-14,70,H-120)}px)`}
 }
+// felsökning: öppna sidan med ?ljud för att se ljudets status
+if(new URLSearchParams(location.search).has('ljud')){const d=document.createElement('pre');d.style.cssText='position:fixed;z-index:9;left:8px;top:110px;margin:0;padding:8px;background:#000c;color:#7dff9b;font:13px/1.4 monospace;pointer-events:none';document.body.append(d);let an;
+ setInterval(()=>{if(ac&&!an){an=ac.createAnalyser();master.connect(an)}let pk=0;if(an){const b=new Float32Array(2048);an.getFloatTimeDomainData(b);for(const x of b)pk=Math.max(pk,Math.abs(x))}
+  d.textContent=`motor: ${ac?ac.state+' '+ac.currentTime.toFixed(1)+'s':'ej startad'}\nstyrka: ${pk.toFixed(2)}${muted?' (ljud av)':''}\nmedia: ${hush?(hush.paused?'pausad':'spelar '+hush.currentTime.toFixed(1)):'-'}\nsession: ${navigator.audioSession?.type??'saknas'}\nröster: ${window.speechSynthesis?.getVoices().filter(v=>/^fi/i.test(v.lang)).length??'-'}`},300)}
+// kompilera grafiken i bakgrunden och släpp fram startknappen först när allt flyter
+update(0,0);renderer.setRenderTarget(rt);
+const ready=renderer.compileAsync(scene,cam);renderer.setRenderTarget(null);
+await Promise.race([Promise.all([ready,renderer.compileAsync(postScene,postCam)]).catch(()=>{}),new Promise(r=>setTimeout(r,20000))]);
 let last=performance.now(),clock=0;
 function frame(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;clock+=dt;update(dt,clock);
  pm.uniforms.h.value=rt.height*.9;post.uniforms.d.value=G.lvl;post.uniforms.time.value=clock;
  renderer.setRenderTarget(rt);renderer.render(scene,cam);renderer.setRenderTarget(null);renderer.render(postScene,postCam);requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
+for(let i=0;i<3;i++)await Promise.race([new Promise(requestAnimationFrame),new Promise(r=>setTimeout(r,1500))]);
 if(matchMedia('(pointer:coarse)').matches){const d=$('how').querySelectorAll('dt,dd');d[0].textContent='Dra fingret uppåt';d[1].textContent='gå framåt';d[2].textContent='Gula knappen'}
 $('go').disabled=false;$('go').textContent='Ut och gå';
 </script>
