@@ -26,8 +26,8 @@ button,a.btn{font:700 18px/1.2 'Familjen Grotesk',Verdana,sans-serif;border:0;cu
 button:hover,a.btn:hover{background:#ffd470}
 button:active{transform:translateY(2px)}
 button:disabled{opacity:.6;cursor:default}
-button.quiet{background:#0b1430cc;color:var(--snow)}
-button.quiet:hover{background:#1c2a5c}
+button.quiet,a.quiet{background:#0b1430cc;color:var(--snow)}
+button.quiet:hover,a.quiet:hover{background:#1c2a5c}
 :focus-visible{outline:3px solid #fff;outline-offset:3px}
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:max(24px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));pointer-events:none}
 .screen>*{pointer-events:auto}
@@ -52,9 +52,21 @@ h1{font-size:clamp(33px,8.4vw,92px);line-height:1.02;margin-top:max(3vh,44px)}
 #end{justify-content:flex-start;animation:in .8s both}
 #end h2{font-size:clamp(36px,5.6vw,84px);line-height:1.02;margin-top:max(5vh,48px)}
 #end .row{margin-top:auto;display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
-#status{min-height:1.5em;margin:10px 0 0;text-shadow:0 1px 6px #000}
+#card{border:0;padding:0;width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;border-radius:14px;background:#fff6e2;color:var(--ink);box-shadow:0 24px 70px #000a;user-select:text;-webkit-user-select:text}
+#card[open]{animation:in .3s both}
+#card::backdrop{background:#0b1430a6}
+#card img{display:block;width:100%;height:auto}
+#card .in{padding:22px 26px 14px;text-align:center}
+#card h2{font-size:27px;line-height:1.1;color:var(--red);text-shadow:none}
+#card p{margin:10px auto 18px;max-width:26em}
+#card .ways{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+#card .ways>*{flex:1 1 130px;padding:14px 10px;font-size:17px;white-space:nowrap}
+#card #wa{background:#1f7a4d;color:#fff}#card #wa:hover{background:#28935e}
+#card .quiet{background:var(--night)}#card .quiet:hover{background:#1c2a5c}
+#card .plain{background:none;color:inherit;font-size:16px;margin-top:6px}#card .plain:hover{text-decoration:underline}
+#card :focus-visible{outline-color:var(--night)}
 @keyframes in{from{opacity:0;transform:scale(.9)}}
-@media(prefers-reduced-motion:reduce){#end{animation:none}}
+@media(prefers-reduced-motion:reduce){#end,#card[open]{animation:none}}
 @media(max-height:480px){#how{margin-top:8px;font-size:15px;line-height:1.25;gap:2px 12px}h1{font-size:34px;margin-top:0}#end h2{margin-top:0;font-size:40px}#act{padding:12px 24px}#hint{display:none}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
@@ -83,9 +95,17 @@ h1{font-size:clamp(33px,8.4vw,92px);line-height:1.02;margin-top:max(3vh,44px)}
 <section id="end" class="screen" hidden>
   <h2>Hyvää uutta vuotta!</h2>
   <div class="row" id="endrow"><button id="share">Dela med vänner</button><button id="again" class="quiet">Gå en gång till</button></div>
-  <div class="row" id="sharerow" style="margin-top:12px" hidden><a class="btn" id="wa" target="_blank" rel="noopener">WhatsApp</a><button id="copy">Kopiera länken</button></div>
-  <p id="status" role="status"></p>
 </section>
+
+<dialog id="card" aria-labelledby="cardh">
+  <img src="delning.jpg" width="1200" height="630" alt="Gubben på den snöiga gatan med en ryggsäck full av öl">
+  <div class="in">
+    <h2 id="cardh">Skicka en nyårshälsning</h2>
+    <p id="msg"></p>
+    <div class="ways"><a class="btn" id="wa" target="_blank" rel="noopener">WhatsApp</a><button id="copy">Kopiera länken</button><a class="btn quiet" id="mail">E-post</a></div>
+    <button id="shut" class="plain">Stäng</button>
+  </div>
+</dialog>
 
 <script type="module">
 const $=id=>document.getElementById(id);
@@ -292,7 +312,7 @@ function reed(m,t,len,vol,bend=0){const g=ac.createGain();g.gain.setValueAtTime(
 const MEL=[69,72,76,72, 69,-1,71,72, 71,68,64,68, 69,-1,-1,0, 76,76,77,76, 74,-1,77,74, 72,71,68,71, 69,-1,-1,0,
  79,79,76,72, 74,-1,77,74, 72,76,79,76, 76,-1,75,76, 77,76,74,77, 76,72,69,72, 71,74,68,71, 69,-1,69,0];
 const CH={a:[45,[57,60,64]],e:[40,[56,59,62]],d:[50,[57,62,65]],c:[48,[55,60,64]],g:[43,[55,59,65]]},PROG='aaeaadeacgcedaea';
-// iPhone kan avbryta ljudet (t.ex. när rösten talar) eller låta klockan stanna: försök igen själv
+// iPhone kan avbryta ljudet eller låta klockan stanna: försök igen själv
 let seenT=-1,seenAt=0,tried=0;
 function watchdog(){if(!ac||document.hidden)return;const now=performance.now();if(ac.currentTime!==seenT){seenT=ac.currentTime;seenAt=now}
  if(now-tried<700)return;if(ac.state!=='running'){tried=now;ac.resume().catch(()=>{})}else if(now-seenAt>1500){tried=seenAt=now;ac.suspend().then(()=>ac.resume()).catch(()=>{})}}
@@ -315,7 +335,7 @@ const snd={pop(){const t=ac?.currentTime;tone(t,.09,300,900,.5);noise(t+.02,.7,'
  thud(){const t=ac?.currentTime;tone(t,.35,120,38,.9);noise(t,.3,'lowpass',700,120,.5)},
  whistle(){tone(ac?.currentTime,1.1,700,2400,.045)},
  boom(){const t=ac?.currentTime;tone(t,.6,95,30,.6);noise(t,1.1,'lowpass',1500,90,.55);for(let i=0;i<9;i++)noise(t+.35+Math.random()*.7,.04,'highpass',3000,5000,.1)}};
-function setMute(m){muted=m;if(master)master.gain.value=m?0:.8;if(m)window.speechSynthesis?.cancel();$('mute').textContent=m?'Ljud av':'Ljud på';$('mute').setAttribute('aria-pressed',m)}
+function setMute(m){muted=m;if(master)master.gain.value=m?0:.8;$('mute').textContent=m?'Ljud av':'Ljud på';$('mute').setAttribute('aria-pressed',m)}
 $('mute').onclick=()=>setMute(!muted);
 document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden){ac.suspend();hush?.pause()}else wake()});
 
@@ -323,13 +343,18 @@ document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidd
 const CURSE=['Perkele!','Voi perkele!','Saatana!','Voi vittu!','Helvetti!','Jumalauta!','Perkeleen perkele!','Ei saatana!','Vittu, että on kylmä!','Hyvää kaljaa, perkele!'];
 const BUMP=['Väistä, saatana!','Ai perkele!','Kuka tuon siihen laittoi, vittu!'];
 let bubT=0,lastCurse='';
-function curse(list=CURSE){let s;do s=pick(list);while(s===lastCurse&&list.length>1);lastCurse=s;$('bubble').textContent=s;$('bubble').classList.add('on');bubT=2.4;G.next=rnd(4,8);
- const ss=window.speechSynthesis;if(muted||!ss)return;ss.cancel();const u=new SpeechSynthesisUtterance(s);u.lang='fi-FI';const fi=ss.getVoices().filter(v=>/^fi/i.test(v.lang)),v=fi.find(v=>/grandpa|rocko|reed/i.test(v.name))||fi[0];if(v)u.voice=v;u.pitch=.6;u.rate=1-.35*G.lvl;
- if(music){const m=music.gain;m.setTargetAtTime(.16,ac.currentTime,.05);const up=()=>m.setTargetAtTime(.5,ac.currentTime,.2);u.onend=u.onerror=up;setTimeout(up,3500)}
- ss.speak(u)}
+function curse(list=CURSE){let s;do s=pick(list);while(s===lastCurse&&list.length>1);lastCurse=s;$('bubble').textContent=s;$('bubble').classList.add('on');bubT=2.4;G.next=rnd(3.2,5.5);
+ say(s)}
 const BURP=['Röyh!','Röööyh!','Bööörp!'];
-function burp(){if(bubT>0)return;snd.burp();$('bubble').textContent=pick(BURP);$('bubble').classList.add('on');bubT=1.5;G.next=Math.max(G.next,2.5)}
-window.speechSynthesis?.getVoices();
+function burp(){if(bubT>0)return;snd.burp();$('bubble').textContent=pick(BURP);$('bubble').classList.add('on');bubT=1.5;G.next=Math.max(G.next,1.6)}
+// gubbens röst: färdiga klipp (Piper, rösten Harri), ett per replik i samma ordning som här
+const LAST='Voi perkele …',LINES=[...CURSE,...BUMP,LAST],clips={};let talking;
+const files=LINES.map((_,i)=>fetch(`rost/${i+1}.m4a`).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null));
+let decoded;
+function loadVoice(){if(decoded||!ac)return;decoded=true;files.forEach(async(f,i)=>{const b=await f;if(b)try{clips[LINES[i]]=await ac.decodeAudioData(b)}catch{}})}
+function say(s){if(!ac||!clips[s])return;try{talking?.stop()}catch{}
+ const n=talking=ac.createBufferSource(),g=ac.createGain(),t=ac.currentTime;n.buffer=clips[s];n.playbackRate.value=rnd(.97,1.03)-.16*G.lvl;g.gain.value=1.5;n.connect(g).connect(sfx);n.start();
+ const len=n.buffer.duration/n.playbackRate.value;music.gain.cancelScheduledValues(t);music.gain.setTargetAtTime(.16,t,.04);music.gain.setTargetAtTime(.5,t+len,.2)}
 
 /* ---------- spelet ---------- */
 const G={st:'title',t:0,beers:0,sips:0,lvl:0,next:6,walk:0,speed:0,head:0,fired:false,rocket:0,bump:0,foot:1,yaw:.2,used:0};
@@ -344,8 +369,8 @@ function act(){if(G.st==='closed')go('opening');else if(G.st==='open'){go('drink
 function reset(){Object.assign(G,{beers:0,sips:0,lvl:0,next:rnd(1.5,3),head:0,speed:0,used:0,rocket:0,yaw:.2});A.slow=0;A.step=0;if(music){music.gain.cancelScheduledValues(ac.currentTime);music.gain.setValueAtTime(.5,ac.currentTime)}
  pivot.rotation.set(0,0,0);pivot.position.set(0,0,0);man.position.x=0;held.visible=true;held.cap.visible=true;spare.forEach(b=>b.visible=true);
  $('hint').textContent=matchMedia('(pointer:coarse)').matches?'Dra fingret uppåt för att gå':'Gå med piltangenterna, mellanslag för att dricka';$('hint').style.opacity=1;
- $('end').hidden=$('start').hidden=true;$('sharerow').hidden=true;$('status').textContent='';$('hud').hidden=false;A.on=true;go('closed')}
-$('go').onclick=()=>{if(!muted&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}initAudio();reset();$('go').blur()};
+ $('end').hidden=$('start').hidden=true;$('hud').hidden=false;A.on=true;go('closed')}
+$('go').onclick=()=>{initAudio();loadVoice();reset();$('go').blur()};
 $('again').onclick=()=>{initAudio();reset()};
 $('act').onclick=()=>{act();$('act').blur()};
 const playing=()=>!$('hud').hidden;
@@ -364,8 +389,14 @@ for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(e.point
 const loc=location,URLS=/^https?:$/.test(loc.protocol)&&!/^(localhost|127\.|\[::1)/.test(loc.hostname)?loc.origin+loc.pathname:document.querySelector('[rel=canonical]').href;
 const TEXT='Vuoden viimeinen kaljakävely: sex öl senare är det nytt år. Hyvää uutta vuotta!';
 $('wa').href='https://wa.me/?text='+encodeURIComponent(TEXT+' '+URLS);
-$('share').onclick=async()=>{if(navigator.share)try{await navigator.share({title:document.title,text:TEXT,url:URLS});return}catch(e){if(e.name==='AbortError')return}$('sharerow').hidden=false};
-$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(URLS);$('status').textContent='Länken är kopierad.'}catch{$('status').textContent=URLS}};
+$('msg').textContent=TEXT;
+$('mail').href='mailto:?subject='+encodeURIComponent('Hyvää uutta vuotta!')+'&body='+encodeURIComponent(TEXT+'\n\n'+URLS);
+// telefonens egen delningsmeny på mobil, eget kort på dator
+$('share').onclick=async()=>{if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{await navigator.share({title:document.title,text:TEXT,url:URLS});return}catch(e){if(e.name==='AbortError')return}
+ $('copy').textContent='Kopiera länken';$('card').showModal()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(URLS);$('copy').textContent='Kopierad!'}catch{$('msg').textContent=URLS}};
+$('shut').onclick=()=>$('card').close();
+$('card').onclick=e=>{if(e.target===$('card'))$('card').close()};
 
 /* raketer */
 const rockets=[],FW=['#ff4d5e','#ffd24d','#5df09a','#5cc3ff','#d58bff','#ffffff','#ff9440'];
@@ -407,7 +438,7 @@ function update(dt,time){
   if(t>.28&&!G.fired){G.fired=true;held.cap.visible=false;snd.pop();const p=held.localToWorld(V(0,.22,0));toss(new THREE.Mesh(capGeo,mat('#ffc23d')),V(rnd(-1,1),4,-1.5),14);for(let i=0;i<34;i++)spark(p,V(rnd(-.7,.7),rnd(1,2.8),rnd(-.7,.7)),'#fff3d0',.09,rnd(.4,.9),7);loose.at(-1).o.position.copy(p)}
   if(t>.48)go('open')}
  else if(st==='drinking'){pose.yaw=.62;if(t<.48){pose.R.set(.19,.98,-.36);pose.Rp.set(1,.1,-.1);pose.B.set(-.19,-.2,.2);pose.tilt=.42}
-  if(t>.48&&!G.fired){G.fired=true;G.sips++;hud();if(Math.random()<(G.sips>=SIPS?.55:.12))burp()}
+  if(t>.48&&!G.fired){G.fired=true;G.sips++;hud();if(Math.random()<(G.sips>=SIPS?.35:.06))burp()}
   if(t>.62){if(G.sips>=SIPS){G.sips=0;G.beers++;go(G.beers>=MAX?'stagger':'empty')}else go('open')}}
  else if(st==='throwing'){pose.yaw=.4;pose.Rp.set(1,.2,.4);if(t<.14){pose.R.set(.58,.95,.28);pose.B.set(.2,.6,1)}else pose.R.set(.55,.75,-.5);
   if(t>.2&&!G.fired){G.fired=true;const b=bottle();b.cap.visible=false;worldOf(held,b.position);held.visible=false;
@@ -415,7 +446,7 @@ function update(dt,time){
   if(t>.36)go('fetching')}
  else if(st==='fetching'){pose.yaw=.12;pose.Rp.set(1,.7,.1);if(t<.2)pose.R.set(.16,.62,.42);if(t>.18&&!G.fired){G.fired=true;spare[MAX-1-G.beers].visible=false;held.visible=held.cap.visible=true;bdir.set(0,1,0)}if(t>.34)go('closed')}
  else if(st==='stagger'){pose.R.set(.62,.35+Math.sin(t*9)*.12,-.1);pose.L.set(-.62,.45+Math.cos(t*8)*.12,-.1);pose.yaw=.25;torso.rotation.z+=Math.sin(t*4.5)*.24;pivot.rotation.z=Math.sin(t*3.2)*.13;
-  if(!G.fired){G.fired=true;$('act').textContent='Oj oj oj …';curse(['Voi perkele …'])}if(t>2.2){go('falling');held.visible=false;const b=bottle();b.cap.visible=false;worldOf(held,b.position);toss(b,V(1.6,1.4,-1),8,()=>snd.smash());A.slow=.25}}
+  if(!G.fired){G.fired=true;$('act').textContent='Oj oj oj …';curse([LAST])}if(t>2.2){go('falling');held.visible=false;const b=bottle();b.cap.visible=false;worldOf(held,b.position);toss(b,V(1.6,1.4,-1),8,()=>snd.smash());A.slow=.25}}
  else if(ended){pose.R.set(.55,1.05,-.08);pose.L.set(-.6,.95,-.05);pose.Rp.set(1,0,0);torso.rotation.z=0;torso.rotation.x=0}
  if(st==='falling'){const u=Math.min(1,t/.85);pivot.rotation.x=-Math.PI/2*u*u;pivot.rotation.z*=1-u;pivot.position.y=.26*u*u;
   if(u===1&&!G.fired){G.fired=true;A.on=false;snd.thud();worldOf(head,wp);for(let i=0;i<70;i++)spark(V(man.position.x+rnd(-.4,.4),.1,man.position.z-rnd(0,1.7)),V(rnd(-1.6,1.6),rnd(.6,2.4),rnd(-1.6,1.6)),'#c9d6ff',.16,rnd(.5,1.2),5);$('hud').hidden=true;$('bubble').classList.remove('on')}
@@ -449,7 +480,7 @@ function update(dt,time){
 // felsökning: öppna sidan med ?ljud för att se ljudets status
 if(new URLSearchParams(location.search).has('ljud')){const d=document.createElement('pre');d.style.cssText='position:fixed;z-index:9;left:8px;top:110px;margin:0;padding:8px;background:#000c;color:#7dff9b;font:13px/1.4 monospace;pointer-events:none';document.body.append(d);let an;
  setInterval(()=>{if(ac&&!an){an=ac.createAnalyser();master.connect(an)}let pk=0;if(an){const b=new Float32Array(2048);an.getFloatTimeDomainData(b);for(const x of b)pk=Math.max(pk,Math.abs(x))}
-  d.textContent=`motor: ${ac?ac.state+' '+ac.currentTime.toFixed(1)+'s':'ej startad'}\nstyrka: ${pk.toFixed(2)}${muted?' (ljud av)':''}\nmedia: ${hush?(hush.paused?'pausad':'spelar '+hush.currentTime.toFixed(1)):'-'}\nsession: ${navigator.audioSession?.type??'saknas'}\nröster: ${window.speechSynthesis?.getVoices().filter(v=>/^fi/i.test(v.lang)).length??'-'}`},300)}
+  d.textContent=`motor: ${ac?ac.state+' '+ac.currentTime.toFixed(1)+'s':'ej startad'}\nstyrka: ${pk.toFixed(2)}${muted?' (ljud av)':''}\nmedia: ${hush?(hush.paused?'pausad':'spelar '+hush.currentTime.toFixed(1)):'-'}\nsession: ${navigator.audioSession?.type??'saknas'}\nröstklipp: ${Object.keys(clips).length}/${LINES.length}`},300)}
 // kompilera grafiken i bakgrunden och släpp fram startknappen först när allt flyter
 update(0,0);renderer.setRenderTarget(rt);
 const ready=renderer.compileAsync(scene,cam);renderer.setRenderTarget(null);
